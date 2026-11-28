@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/exec",
+    "crates/tui",
+]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "local/agent-harness/CodexCli-clone"
+
+[workspace.dependencies]
+harness-rs-core = { path = "crates/core" }

@@ -1,0 +1,13 @@
+[package]
+name = "harness-rs-tui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "harness-rs-tui"
+path = "src/main.rs"
+
+[dependencies]
+harness-rs-core.workspace = true
