@@ -88,6 +88,51 @@ pub struct RolloutReplay {
     pub records: Vec<RolloutRecord>,
 }
 
+/// A resumed rollout. The replayed state is kept in memory and every append
+/// updates it before writing the corresponding record, so a resumed session
+/// can continue without rebuilding context at the call site.
+#[derive(Debug, Clone)]
+pub struct ResumedRollout {
+    store: RolloutStore,
+    metadata: SessionMeta,
+    state: ThreadState,
+    records: Vec<RolloutRecord>,
+}
+
+impl ResumedRollout {
+    pub fn metadata(&self) -> &SessionMeta {
+        &self.metadata
+    }
+
+    pub fn state(&self) -> &ThreadState {
+        &self.state
+    }
+
+    pub fn records(&self) -> &[RolloutRecord] {
+        &self.records
+    }
+
+    pub fn append_response_item(&mut self, item: ResponseItem) -> Result<(), RolloutError> {
+        let record = RolloutRecord::ResponseItem(item);
+        self.store.append(&record)?;
+        if let RolloutRecord::ResponseItem(item) = &record {
+            self.state.items.push(item.clone().into());
+        }
+        self.records.push(record);
+        Ok(())
+    }
+
+    pub fn append_event(&mut self, event: EventMsg) -> Result<(), RolloutError> {
+        let record = RolloutRecord::EventMsg(event);
+        self.store.append(&record)?;
+        if let RolloutRecord::EventMsg(event) = &record {
+            self.state.ops.push(event.clone().into());
+        }
+        self.records.push(record);
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 pub enum RolloutError {
     Io(io::Error),
@@ -161,6 +206,17 @@ impl RolloutStore {
     }
     pub fn append_event(&self, event: EventMsg) -> Result<(), RolloutError> {
         self.append(&RolloutRecord::EventMsg(event))
+    }
+
+    /// Replays the rollout and returns an append-capable session.
+    pub fn resume(&self) -> Result<ResumedRollout, RolloutError> {
+        let replay = self.replay()?;
+        Ok(ResumedRollout {
+            store: self.clone(),
+            metadata: replay.metadata,
+            state: replay.state,
+            records: replay.records,
+        })
     }
 
     pub fn replay(&self) -> Result<RolloutReplay, RolloutError> {
@@ -241,6 +297,25 @@ mod tests {
         );
         assert_eq!(replay.records.len(), 5);
         assert_eq!(std::fs::read_to_string(&path).unwrap().lines().count(), 5);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn resume_replays_then_appends_to_the_same_rollout() {
+        let path = temp_path();
+        let store = RolloutStore::create(&path, SessionMeta::new("resume", "fixed")).unwrap();
+        store
+            .append_response_item(ResponseItem::UserMessage("before restart".into()))
+            .unwrap();
+        let mut resumed = store.resume().unwrap();
+        assert_eq!(resumed.state().items.len(), 1);
+        resumed
+            .append_response_item(ResponseItem::AssistantMessage("after restart".into()))
+            .unwrap();
+        resumed.append_event(EventMsg::TurnFinished).unwrap();
+        let replay = RolloutStore::open(&path).replay().unwrap();
+        assert_eq!(replay.state, *resumed.state());
+        assert_eq!(replay.records.len(), 4);
         let _ = std::fs::remove_file(path);
     }
 

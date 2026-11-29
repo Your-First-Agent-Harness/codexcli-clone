@@ -17,7 +17,8 @@ pub use approval::{
     ApprovalDecision, ApprovalLedger, ApprovalPolicy, ApprovalRecord, ApprovalRequest,
 };
 pub use rollout::{
-    EventMsg, ResponseItem, RolloutError, RolloutRecord, RolloutReplay, RolloutStore, SessionMeta,
+    EventMsg, ResponseItem, ResumedRollout, RolloutError, RolloutRecord, RolloutReplay,
+    RolloutStore, SessionMeta,
 };
 pub use sandbox::{
     MockSandbox, Sandbox, SandboxCommand, SandboxError, SandboxEvidence, SandboxOutput,
