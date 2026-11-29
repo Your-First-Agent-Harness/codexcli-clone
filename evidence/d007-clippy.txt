@@ -1,0 +1,4 @@
+# D007 clippy evidence
+
+Command: `cargo clippy --all-targets -- -D warnings`
+Result: PASS.
