@@ -1,6 +1,13 @@
 # harness-rs release checklist
 
-用于 D27 质量门禁及后续版本发布。每次发布在干净工作树执行，并将命令输出保存到 `evidence/`。
+用于 D27 质量门禁及后续版本发布。D030 v0.1.0 final release prep 在 D030 分支完成；每次发布在干净工作树执行，并将命令输出保存到 `evidence/`。
+
+## D030 v0.1.0 final release sign-off
+
+- [x] 全量验证命令通过；详见 [`docs/release-d030-checklist.md`](release-d030-checklist.md) 与 `evidence/d030-*`。
+- [x] 版本标签准备材料已审阅；详见 [`docs/release-v0.1.0-prep.md`](release-v0.1.0-prep.md)。
+- [x] 复盘、净室台账和 ADR 已纳入发布审阅范围。
+- [ ] 维护者在合并后的目标提交上创建 `v0.1.0`；本次 D030 仅提交，不创建 tag、不 push、不 merge。
 
 ## 必过门禁
 
@@ -24,3 +31,5 @@
 - [ ] 更新 `logs/dNN.md`、`evidence/dNN-*` 与 `evidence/dNN-ledger.jsonl`。
 - [ ] 检查 `git diff --check`、`git status`，确认只包含预期文件。
 - [ ] 由维护者审阅净室台账与 ADR，再创建 tag/发布 commit。
+
+D030 的实际命令、结果和限制记录在 `docs/release-d030-checklist.md`；覆盖率工具不可用，因此未宣称覆盖率百分比。

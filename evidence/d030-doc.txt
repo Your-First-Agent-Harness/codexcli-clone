@@ -1,0 +1,6 @@
+    Checking harness-rs-core v0.0.1 (/Users/stark/Desktop/新兴科创产业园 OPC/Agent-Harness/CodexCli-clone/crates/core)
+ Documenting harness-rs-core v0.0.1 (/Users/stark/Desktop/新兴科创产业园 OPC/Agent-Harness/CodexCli-clone/crates/core)
+ Documenting harness-rs-exec v0.0.1 (/Users/stark/Desktop/新兴科创产业园 OPC/Agent-Harness/CodexCli-clone/crates/exec)
+ Documenting harness-rs-tui v0.0.1 (/Users/stark/Desktop/新兴科创产业园 OPC/Agent-Harness/CodexCli-clone/crates/tui)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.18s
+   Generated /Users/stark/Desktop/新兴科创产业园 OPC/Agent-Harness/CodexCli-clone/target/doc/harness_rs_core/index.html and 2 other files
