@@ -6,6 +6,7 @@ use std::fmt;
 pub mod client;
 pub mod config;
 pub mod events;
+pub mod turn_runner;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParseError {
@@ -66,6 +67,18 @@ impl ThreadState {
         let text = text.into();
         self.items
             .push(ConversationItem::AssistantMessage(text.clone()));
+        self.ops.push(Op::AssistantDelta(text));
+    }
+
+    /// Append a streamed assistant fragment to the current assistant message.
+    pub fn append_assistant_delta(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        match self.items.last_mut() {
+            Some(ConversationItem::AssistantMessage(message)) => message.push_str(&text),
+            _ => self
+                .items
+                .push(ConversationItem::AssistantMessage(text.clone())),
+        }
         self.ops.push(Op::AssistantDelta(text));
     }
 }
