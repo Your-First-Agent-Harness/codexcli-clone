@@ -1,10 +1,35 @@
-//! Headless newline-delimited JSON protocol for one-shot turns.
+//! Headless CLI and newline-delimited JSON protocol.
 
+use clap::{Parser, Subcommand};
 use harness_rs_core::{add, RolloutStore};
 use serde::{Deserialize, Serialize};
 use std::io::{self, BufRead, Write};
 
 const BANNER: &str = "harness-rs-exec v0.0.1 — clean-room headless agent (Day 1 skeleton)";
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "harness-rs-exec",
+    version,
+    about = "Clean-room headless Codex-like agent"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<Command>,
+    /// Use the stable JSONL protocol instead of a subcommand.
+    #[arg(long)]
+    jsonl: bool,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Start a new chat turn.
+    Chat { prompt: Option<String> },
+    /// Resume an append-only rollout.
+    Resume { rollout: String },
+    /// Execute a one-shot prompt.
+    Exec { prompt: Option<String> },
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,20 +56,16 @@ fn handle(line: &str) -> ProtocolMessage {
     };
     let command = request.command.unwrap_or_else(|| "chat".into());
     match command.as_str() {
-        "chat" | "exec" | "turn" => {
-            let text = request.input.or(request.prompt);
-            match text {
-                Some(text) if !text.trim().is_empty() => ProtocolMessage::Result { command, text },
-                _ => error(
-                    "missing_input",
-                    "request requires non-empty input or prompt",
-                ),
-            }
-        }
+        "chat" | "exec" | "turn" => match request.input.or(request.prompt) {
+            Some(text) if !text.trim().is_empty() => ProtocolMessage::Result { command, text },
+            _ => error(
+                "missing_input",
+                "request requires non-empty input or prompt",
+            ),
+        },
         other => error("unknown_command", format!("unsupported command: {other}")),
     }
 }
-
 fn error(code: impl Into<String>, message: impl Into<String>) -> ProtocolMessage {
     ProtocolMessage::Error {
         code: code.into(),
@@ -67,72 +88,78 @@ fn run_protocol() -> io::Result<()> {
     Ok(())
 }
 
-#[tokio::main]
-async fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    if args.first().is_some_and(|arg| arg == "--jsonl") {
-        let protocol = tokio::task::spawn_blocking(run_protocol);
-        tokio::select! {
-            result = protocol => match result {
-                Ok(Ok(())) => {}
-                Ok(Err(error)) => { eprintln!("protocol failed: {error}"); std::process::exit(1); }
-                Err(error) => { eprintln!("protocol task failed: {error}"); std::process::exit(1); }
-            },
-            signal = tokio::signal::ctrl_c() => match signal {
-                Ok(()) => eprintln!("received SIGINT; shutting down gracefully"),
-                Err(error) => { eprintln!("signal handler failed: {error}"); std::process::exit(1); }
-            },
-        }
-        return;
-    }
-    let command = args.first().map(String::as_str).unwrap_or("hello");
+fn run_command(command: Command) -> i32 {
     match command {
-        "hello" => {
-            println!("{BANNER}");
-            println!("hello from harness-rs (core::add(2, 3) = {})", add(2, 3));
+        Command::Chat { prompt } | Command::Exec { prompt } => {
+            if let Some(prompt) = prompt.filter(|p| !p.trim().is_empty()) {
+                println!("{prompt}");
+                0
+            } else {
+                eprintln!("prompt is required");
+                2
+            }
         }
-        "resume" => {
-            let Some(path) = args.get(1) else {
-                eprintln!("usage: resume <rollout.jsonl>");
-                std::process::exit(2);
-            };
-            match RolloutStore::open(path).resume() {
-                Ok(session) => println!(
+        Command::Resume { rollout } => match RolloutStore::open(rollout).resume() {
+            Ok(session) => {
+                println!(
                     "resumed {} ({} records, {} items, {} ops)",
                     session.metadata().id,
                     session.records().len(),
                     session.state().items.len(),
                     session.state().ops.len()
-                ),
-                Err(error) => {
-                    eprintln!("resume failed: {error}");
-                    std::process::exit(1);
-                }
+                );
+                0
             }
-        }
-        other => {
-            eprintln!("unknown command: {other}");
-            eprintln!("available: hello | resume <rollout.jsonl> | --jsonl");
+            Err(error) => {
+                eprintln!("resume failed: {error}");
+                1
+            }
+        },
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let cli = Cli::parse();
+    if cli.jsonl {
+        if let Err(error) = run_protocol() {
+            eprintln!("protocol failed: {error}");
             std::process::exit(1);
         }
+        return;
     }
+    let Some(command) = cli.command else {
+        println!("{BANNER}");
+        println!("hello from harness-rs (core::add(2, 3) = {})", add(2, 3));
+        return;
+    };
+    std::process::exit(run_command(command));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
+    use clap::CommandFactory;
     #[test]
     fn protocol_returns_structured_turn_result() {
         let output = serde_json::to_value(handle(r#"{"command":"chat","input":"hello"}"#)).unwrap();
         assert_eq!(output["type"], "result");
         assert_eq!(output["text"], "hello");
     }
-
     #[test]
     fn protocol_returns_structured_errors() {
         let output = serde_json::to_value(handle(r#"{"command":"exec"}"#)).unwrap();
         assert_eq!(output["type"], "error");
         assert_eq!(output["code"], "missing_input");
+    }
+    #[test]
+    fn help_snapshot_is_stable() {
+        let mut command = Cli::command();
+        let mut bytes = Vec::new();
+        command.write_long_help(&mut bytes).unwrap();
+        let help = String::from_utf8(bytes).unwrap();
+        assert!(help.contains("chat"));
+        assert!(help.contains("resume"));
+        assert!(help.contains("exec"));
     }
 }
