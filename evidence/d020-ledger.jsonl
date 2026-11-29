@@ -1,0 +1,3 @@
+{"sequence":0,"operation":"jsonl-result","result":"pass","assertion":"chat/exec/turn requests produce structured results"}
+{"sequence":1,"operation":"jsonl-error","result":"pass","assertion":"invalid, unknown, and missing-input requests produce structured errors"}
+{"sequence":2,"operation":"subprocess","result":"pass","assertion":"one newline-delimited response is emitted per request"}
