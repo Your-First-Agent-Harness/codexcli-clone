@@ -1,0 +1,4 @@
+# D007 formatting evidence
+
+Command: `cargo fmt --all -- --check`
+Result: PASS.

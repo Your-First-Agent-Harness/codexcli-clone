@@ -1,0 +1,4 @@
+# D007 event channel test evidence
+
+Command: `cargo test --workspace`
+Result: PASS; 13 core tests, including cross-thread order and sender-drop close tests, plus the workspace suite.

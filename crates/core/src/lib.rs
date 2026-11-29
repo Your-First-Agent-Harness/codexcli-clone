@@ -5,6 +5,7 @@ use std::fmt;
 
 pub mod client;
 pub mod config;
+pub mod events;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParseError {
