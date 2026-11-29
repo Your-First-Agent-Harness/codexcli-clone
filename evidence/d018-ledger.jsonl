@@ -1,0 +1,5 @@
+{"sequence":0,"operation":"resume","record":"RolloutStore::resume","result":"pass"}
+{"sequence":1,"operation":"replay","result":"pass","assertion":"metadata,state,records reconstructed"}
+{"sequence":2,"operation":"append-after-restart","result":"pass","assertion":"new records persisted and state updated"}
+{"sequence":3,"operation":"cli","command":"resume <rollout.jsonl>","result":"pass","assertion":"prints resumed session summary"}
+{"sequence":4,"operation":"quality","commands":["cargo test --workspace","cargo fmt --all -- --check","cargo clippy --workspace --all-targets --all-features -- -D warnings"],"result":"pass"}
