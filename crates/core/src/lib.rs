@@ -3,11 +3,16 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+pub mod approval;
 pub mod client;
 pub mod config;
 pub mod events;
 pub mod tools;
 pub mod turn_runner;
+
+pub use approval::{
+    ApprovalDecision, ApprovalLedger, ApprovalPolicy, ApprovalRecord, ApprovalRequest,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParseError {

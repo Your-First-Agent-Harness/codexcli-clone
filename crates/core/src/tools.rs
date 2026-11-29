@@ -1,5 +1,6 @@
 //! Typed tool contracts and deterministic name-based dispatch.
 
+use crate::approval::{evaluate_shell, ApprovalDecision, ApprovalLedger, ApprovalPolicy};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -89,12 +90,52 @@ pub struct ShellResult {
 }
 
 /// Executes argv without invoking a shell, with timeout and output limits.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct ShellTool;
+#[derive(Debug, Clone)]
+pub struct ShellTool {
+    policy: ApprovalPolicy,
+    ledger: std::sync::Arc<std::sync::Mutex<ApprovalLedger>>,
+}
+
+impl Default for ShellTool {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl ShellTool {
     pub fn new() -> Self {
-        Self
+        Self::with_policy(ApprovalPolicy::Never)
+    }
+
+    pub fn with_policy(policy: ApprovalPolicy) -> Self {
+        Self {
+            policy,
+            ledger: std::sync::Arc::new(std::sync::Mutex::new(ApprovalLedger::default())),
+        }
+    }
+
+    pub fn ledger(&self) -> std::sync::Arc<std::sync::Mutex<ApprovalLedger>> {
+        self.ledger.clone()
+    }
+
+    /// Decision API for UI/agent callers that need to prompt before dispatch.
+    pub fn decide(
+        &self,
+        args: &ShellArguments,
+        requested: bool,
+        failed: bool,
+    ) -> Result<ApprovalDecision, ToolError> {
+        let mut ledger = self
+            .ledger
+            .lock()
+            .map_err(|_| ToolError::Execution("approval ledger poisoned".into()))?;
+        Ok(evaluate_shell(
+            self.policy,
+            args,
+            requested,
+            failed,
+            &mut ledger,
+        ))
     }
 }
 
@@ -109,9 +150,22 @@ impl Tool for ShellTool {
         serde_json::json!({"type":"object","required":["argv"],"properties":{"argv":{"type":"array","items":{"type":"string"}},"timeout_ms":{"type":"integer","minimum":1},"max_output_bytes":{"type":"integer","minimum":1}}})
     }
     fn execute(&self, arguments: Value) -> ToolFuture {
+        let policy = self.policy;
+        let ledger = self.ledger.clone();
         Box::pin(async move {
             let args: ShellArguments = serde_json::from_value(arguments)
                 .map_err(|error| ToolError::InvalidArguments(error.to_string()))?;
+            let decision = {
+                let mut ledger = ledger
+                    .lock()
+                    .map_err(|_| ToolError::Execution("approval ledger poisoned".into()))?;
+                evaluate_shell(policy, &args, false, false, &mut ledger)
+            };
+            if decision == ApprovalDecision::Ask {
+                return Err(ToolError::Execution(
+                    "approval required for shell command".into(),
+                ));
+            }
             execute_shell(args)
                 .await
                 .map(|result| serde_json::to_string(&result).expect("shell result is serializable"))
