@@ -4,4 +4,5 @@
 
 | 批次 | 日期 | 阅读的上游 pin 路径 | 产出模块 | 是否复制代码 | AI 提示是否含上游源码 | 备注 |
 |---|---|---|---|---|---|---|
-| B0 | 2026-11-28 | 仅仓库树与 README(openai/codex@rust-v0.172.0) | docs/research/00-overview.md | 否 | 否 | D0 结构核验 |
+| B0 | 2026-11-28 | 仅仓库树与 README | docs/research/00-overview.md | 否 | 否 | D0 结构核验 |
+| B1 | 2026-11-28 | Rust 基础、Result 与 typed error 行为笔记 | crates/core/src/lib.rs、logs/d02.md | 否 | 否 | parse_count 独立练习与错误链边界 |
