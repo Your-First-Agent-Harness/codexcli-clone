@@ -7,11 +7,15 @@ pub mod approval;
 pub mod client;
 pub mod config;
 pub mod events;
+pub mod sandbox;
 pub mod tools;
 pub mod turn_runner;
 
 pub use approval::{
     ApprovalDecision, ApprovalLedger, ApprovalPolicy, ApprovalRecord, ApprovalRequest,
+};
+pub use sandbox::{
+    MockSandbox, Sandbox, SandboxCommand, SandboxError, SandboxEvidence, SandboxOutput,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
