@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+pub mod client;
 pub mod config;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
