@@ -1,0 +1,6 @@
+{"sequence":0,"operation":"temporary_git_repo","result":"pass","assertion":"init and seed commit succeed; working tree remains clean"}
+{"sequence":1,"operation":"exec_jsonl","result":"pass","assertion":"mock chat/exec requests emit one structured response per input line and missing input is typed"}
+{"sequence":2,"operation":"rollout_resume","result":"pass","assertion":"JSONL session metadata, response item, and event replay through exec resume"}
+{"sequence":3,"operation":"mock_provider","result":"pass","assertion":"offline SSE provider yields ordered chat deltas"}
+{"sequence":4,"operation":"shell_patch_tui","result":"pass","assertion":"shell output, apply_patch transaction tests, and deterministic TUI backend render"}
+{"sequence":5,"operation":"quality","commands":["cargo test --workspace","cargo fmt --all -- --check","cargo clippy --workspace --all-targets --all-features -- -D warnings"],"result":"pass","evidence":["evidence/d029-test.txt","evidence/d029-fmt.txt","evidence/d029-clippy.txt"]}
