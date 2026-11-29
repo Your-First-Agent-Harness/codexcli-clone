@@ -170,7 +170,23 @@ fn checked_path(root: &Path, raw: &str) -> Result<PathBuf, ApplyError> {
     {
         return Err(ApplyError::InvalidPath(raw.to_owned()));
     }
-    Ok(root.join(relative))
+    let root = fs::canonicalize(root).map_err(|_| ApplyError::InvalidPath(raw.to_owned()))?;
+    let candidate = root.join(relative);
+    // Lexical checks do not stop a repository symlink from redirecting a write.
+    // Resolve the existing portion before any operation is staged.
+    let existing = if candidate.exists() {
+        candidate.clone()
+    } else {
+        candidate
+            .parent()
+            .and_then(|parent| fs::canonicalize(parent).ok())
+            .map(|parent| parent.join(candidate.file_name().unwrap_or_default()))
+            .unwrap_or_else(|| root.join(relative))
+    };
+    if !existing.starts_with(&root) {
+        return Err(ApplyError::InvalidPath(raw.to_owned()));
+    }
+    Ok(existing)
 }
 
 fn read_file(path: &Path) -> Result<String, ApplyError> {
