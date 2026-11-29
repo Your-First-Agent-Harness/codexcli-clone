@@ -1,0 +1,6 @@
+D005 verification (offline deterministic)
+
+Command: cargo test --workspace
+Result: PASS; 9 core tests, including mock local TCP SSE stream and malformed-event typed error.
+
+No external service or LIVE smoke test was run.
