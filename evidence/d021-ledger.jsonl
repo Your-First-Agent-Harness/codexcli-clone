@@ -1,0 +1,1 @@
+{"day":"D021","scope":"ratatui/crossterm Op event loop","tests":"cargo test --workspace","fmt":"cargo fmt --all -- --check","clippy":"cargo clippy --workspace --all-targets --all-features -- -D warnings","status":"pass"}

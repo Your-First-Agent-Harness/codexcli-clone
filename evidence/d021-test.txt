@@ -1,0 +1,75 @@
+
+running 35 tests
+test approval::tests::four_policies_follow_the_decision_table ... ok
+test apply_patch::tests::malformed_patches_are_typed ... ok
+test approval::tests::ledger_is_append_only_and_numbered ... ok
+test client::tests::malformed_event_is_typed_error ... ok
+test apply_patch::tests::multi_file_golden ... ok
+test config::tests::validation_reports_missing_model ... ok
+test config::tests::debug_redacts_api_key ... ok
+test config::tests::parses_toml_without_environment ... ok
+test config::tests::environment_overrides_are_deterministic ... ok
+test plan::tests::update_plan_resets_approval ... ok
+test events::tests::stream_closes_after_last_sender_is_dropped ... ok
+test events::tests::preserves_order_from_a_cross_thread_producer ... ok
+test sandbox::tests::allowlist_blocks_escape_and_records_evidence ... ok
+test sandbox::tests::only_registered_commands_are_intercepted ... ok
+test tests::parse_count_accepts_whitespace ... ok
+test tests::parse_count_reports_typed_errors ... ok
+test tests::thread_records_items_and_ops ... ok
+test apply_patch::tests::failed_patch_leaves_every_file_unchanged ... ok
+test tests::thread_state_json_round_trip_preserves_all_message_variants ... ok
+test tests::thread_state_rejects_unknown_top_level_fields ... ok
+test tools::tests::dispatches_typed_output_and_validates_arguments ... ok
+test tools::tests::registration_and_unknown_dispatch_are_typed_errors ... ok
+test client::tests::streams_mock_sse_deltas_without_external_service ... ok
+test turn_runner::tests::core_runner_composes_approval_and_mock_sandbox_deterministically ... ok
+test turn_runner::tests::core_runner_never_touches_sandbox_when_approval_is_required ... ok
+test tools::tests::shell_executes_argv_and_truncates_stdout ... ok
+test turn_runner::tests::core_runner_requires_plan_approval_before_execution ... ok
+test turn_runner::tests::scripted_stream_updates_state_and_emits_ordered_ops ... ok
+test turn_runner::tests::empty_deltas_still_complete_a_turn ... ok
+test turn_runner::tests::dispatches_scripted_tool_call_and_records_result ... ok
+test tools::tests::shell_timeout_and_nonzero_exit_are_typed_errors ... ok
+test apply_patch::tests::applies_add_update_delete_as_one_multi_file_transaction ... ok
+test rollout::tests::replay_rejects_missing_or_duplicate_metadata ... ok
+test rollout::tests::resume_replays_then_appends_to_the_same_rollout ... ok
+test rollout::tests::append_and_replay_preserves_metadata_records_and_state ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+
+running 2 tests
+test tests::protocol_returns_structured_errors ... ok
+test tests::protocol_returns_structured_turn_result ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test subprocess_accepts_jsonl_and_emits_one_structured_response_per_line ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.98s
+
+
+running 2 tests
+test tests::deterministic_test_backend_renders_ops_without_panic ... ok
+test tests::event_loop_consumes_ordered_ops ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
