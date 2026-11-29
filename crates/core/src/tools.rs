@@ -380,6 +380,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn shell_argv_is_not_shell_interpreted() {
+        let mut registry = ToolRegistry::new();
+        registry.register(ShellTool::new()).unwrap();
+        let output = registry
+            .dispatch(
+                "shell",
+                json!({"argv": ["printf", "%s", "literal; touch /tmp/d026-marker"]}),
+            )
+            .await
+            .unwrap();
+        let result: ShellResult = serde_json::from_str(&output.output).unwrap();
+        assert_eq!(result.stdout, "literal; touch /tmp/d026-marker");
+    }
+
+    #[tokio::test]
+    async fn shell_rejects_empty_argv_before_spawn() {
+        let mut registry = ToolRegistry::new();
+        registry.register(ShellTool::new()).unwrap();
+        assert!(matches!(
+            registry.dispatch("shell", json!({"argv": []})).await,
+            Err(ToolError::InvalidArguments(_))
+        ));
+    }
+
+    #[tokio::test]
     async fn shell_timeout_and_nonzero_exit_are_typed_errors() {
         let mut registry = ToolRegistry::new();
         registry.register(ShellTool::new()).unwrap();

@@ -108,7 +108,11 @@ impl MockSandbox {
 
     fn allowed(&self, cwd: &Path) -> bool {
         let cwd = normalize(cwd);
-        self.cwd_allowlist.iter().any(|root| cwd.starts_with(root))
+        self.cwd_allowlist.iter().any(|root| {
+            let mut cwd_components = cwd.components();
+            root.components()
+                .all(|component| cwd_components.next() == Some(component))
+        })
     }
 }
 
@@ -187,5 +191,16 @@ mod tests {
             .as_ref()
             .unwrap_err()
             .contains("not intercepted"));
+    }
+
+    #[test]
+    fn allowlist_does_not_treat_similar_prefix_as_inside_root() {
+        let mut sandbox = MockSandbox::new()
+            .allow_cwd("/work")
+            .intercept_success(vec!["pwd".into()], "ok");
+        assert!(matches!(
+            sandbox.execute(command("/work-escape", &["pwd"])),
+            Err(SandboxError::CwdNotAllowed(_))
+        ));
     }
 }

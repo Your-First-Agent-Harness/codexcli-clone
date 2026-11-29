@@ -1,0 +1,6 @@
+{"day":"D026","test":"path traversal and similar-prefix cwd escape","result":"pass"}
+{"day":"D026","test":"argv shell metacharacter injection remains literal","result":"pass"}
+{"day":"D026","test":"empty argv rejected before spawn","result":"pass"}
+{"day":"D026","test":"symlink-aware patch path containment","result":"pass"}
+{"day":"D026","test":"secret redaction regression (existing config debug test)","result":"pass","assertion":"API key absent from Debug output"}
+{"day":"D026","commands":["cargo test --workspace","cargo fmt --all -- --check","cargo clippy --workspace --all-targets --all-features -- -D warnings"],"result":"pass"}
