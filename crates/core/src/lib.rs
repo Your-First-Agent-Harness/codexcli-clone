@@ -8,12 +8,16 @@ pub mod approval;
 pub mod client;
 pub mod config;
 pub mod events;
+pub mod rollout;
 pub mod sandbox;
 pub mod tools;
 pub mod turn_runner;
 
 pub use approval::{
     ApprovalDecision, ApprovalLedger, ApprovalPolicy, ApprovalRecord, ApprovalRequest,
+};
+pub use rollout::{
+    EventMsg, ResponseItem, RolloutError, RolloutRecord, RolloutReplay, RolloutStore, SessionMeta,
 };
 pub use sandbox::{
     MockSandbox, Sandbox, SandboxCommand, SandboxError, SandboxEvidence, SandboxOutput,
