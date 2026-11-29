@@ -1,0 +1,1 @@
+{"day":"D023","status":"pass","scope":"cancellation token propagation and SIGINT-safe process cancellation","verification":["cargo test --workspace","cargo fmt --all","cargo clippy --workspace --all-targets --all-features -- -D warnings"]}

@@ -334,6 +334,7 @@ dependencies = [
  "harness-rs-core",
  "serde",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]

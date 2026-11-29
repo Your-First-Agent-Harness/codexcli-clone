@@ -1,6 +1,7 @@
 //! Single-turn orchestration over the chat client, thread state, and Op events.
 
 use crate::approval::{evaluate_shell, ApprovalDecision, ApprovalLedger, ApprovalPolicy};
+use crate::cancellation::CancellationToken;
 use crate::client::{stream_chat, ChatDelta, ChatRequest, ClientError};
 use crate::events::EventSender;
 use crate::plan::PlanStore;
@@ -31,18 +32,32 @@ impl TurnRunner {
     where
         I: IntoIterator<Item = ChatDelta>,
     {
+        self.run_with_cancellation(user_input, deltas, &CancellationToken::new());
+    }
+
+    pub fn run_with_cancellation<I>(
+        &mut self,
+        user_input: impl Into<String>,
+        deltas: I,
+        token: &CancellationToken,
+    ) where
+        I: IntoIterator<Item = ChatDelta>,
+    {
         self.state.push_user(user_input);
         self.emit_last();
-
         for delta in deltas {
+            if token.is_cancelled() {
+                return;
+            }
             if !delta.text.is_empty() {
                 self.state.append_assistant_delta(delta.text);
                 self.emit_last();
             }
         }
-
-        self.state.ops.push(Op::TurnFinished);
-        self.emit_last();
+        if !token.is_cancelled() {
+            self.state.ops.push(Op::TurnFinished);
+            self.emit_last();
+        }
     }
 
     /// Run the same flow using the existing HTTP streaming client.
@@ -381,6 +396,24 @@ mod tests {
         );
         assert_eq!(runner.sandbox.ledger().len(), 0);
         assert_eq!(runner.approvals.ledger().len(), 1);
+    }
+
+    #[test]
+    fn cancellation_stops_turn_without_commit_marker() {
+        let (sender, _stream) = op_event_channel();
+        let mut runner = TurnRunner::new(ThreadState::default(), sender);
+        let token = CancellationToken::new();
+        token.cancel();
+        runner.run_with_cancellation(
+            "cancelled",
+            [ChatDelta {
+                text: "ignored".into(),
+                tool_calls: vec![],
+                finish_reason: None,
+            }],
+            &token,
+        );
+        assert_eq!(runner.state.ops, vec![Op::UserInput("cancelled".into())]);
     }
 
     #[tokio::test]
