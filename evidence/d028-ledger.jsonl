@@ -1,0 +1,5 @@
+{"sequence":0,"operation":"soak","rounds":20,"records":81,"result":"pass","assertion":"deterministic response-item and event append"}
+{"sequence":1,"operation":"truncate","result":"pass","assertion":"partial final JSONL record is rejected before recovery"}
+{"sequence":2,"operation":"resume","result":"pass","assertion":"incomplete tail removed; 19 complete rounds replayed and final round appended"}
+{"sequence":3,"operation":"replay","result":"pass","assertion":"final records and ThreadState match deterministic baseline"}
+{"sequence":4,"operation":"quality","commands":["cargo test --workspace","cargo fmt --all -- --check","cargo clippy --workspace --all-targets --all-features -- -D warnings"],"result":"pass","evidence":["evidence/d028-test.txt","evidence/d028-fmt.txt","evidence/d028-clippy.txt"]}
