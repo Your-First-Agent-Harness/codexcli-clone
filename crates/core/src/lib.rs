@@ -8,6 +8,7 @@ pub mod approval;
 pub mod client;
 pub mod config;
 pub mod events;
+pub mod plan;
 pub mod rollout;
 pub mod sandbox;
 pub mod tools;
@@ -16,6 +17,7 @@ pub mod turn_runner;
 pub use approval::{
     ApprovalDecision, ApprovalLedger, ApprovalPolicy, ApprovalRecord, ApprovalRequest,
 };
+pub use plan::{ExecutionPlan, PlanError, PlanStep, PlanStepStatus, PlanStore, UpdatePlanTool};
 pub use rollout::{
     EventMsg, ResponseItem, ResumedRollout, RolloutError, RolloutRecord, RolloutReplay,
     RolloutStore, SessionMeta,
