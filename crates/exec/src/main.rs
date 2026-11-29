@@ -67,12 +67,21 @@ fn run_protocol() -> io::Result<()> {
     Ok(())
 }
 
-fn main() {
+#[tokio::main]
+async fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|arg| arg == "--jsonl") {
-        if let Err(error) = run_protocol() {
-            eprintln!("protocol failed: {error}");
-            std::process::exit(1);
+        let protocol = tokio::task::spawn_blocking(run_protocol);
+        tokio::select! {
+            result = protocol => match result {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => { eprintln!("protocol failed: {error}"); std::process::exit(1); }
+                Err(error) => { eprintln!("protocol task failed: {error}"); std::process::exit(1); }
+            },
+            signal = tokio::signal::ctrl_c() => match signal {
+                Ok(()) => eprintln!("received SIGINT; shutting down gracefully"),
+                Err(error) => { eprintln!("signal handler failed: {error}"); std::process::exit(1); }
+            },
         }
         return;
     }

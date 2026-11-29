@@ -5,6 +5,7 @@ use std::fmt;
 
 pub mod apply_patch;
 pub mod approval;
+pub mod cancellation;
 pub mod client;
 pub mod config;
 pub mod events;
@@ -17,6 +18,7 @@ pub mod turn_runner;
 pub use approval::{
     ApprovalDecision, ApprovalLedger, ApprovalPolicy, ApprovalRecord, ApprovalRequest,
 };
+pub use cancellation::CancellationToken;
 pub use plan::{ExecutionPlan, PlanError, PlanStep, PlanStepStatus, PlanStore, UpdatePlanTool};
 pub use rollout::{
     EventMsg, ResponseItem, ResumedRollout, RolloutError, RolloutRecord, RolloutReplay,

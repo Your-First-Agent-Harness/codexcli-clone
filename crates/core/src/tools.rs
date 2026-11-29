@@ -1,6 +1,7 @@
 //! Typed tool contracts and deterministic name-based dispatch.
 
 use crate::approval::{evaluate_shell, ApprovalDecision, ApprovalLedger, ApprovalPolicy};
+use crate::cancellation::CancellationToken;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -166,14 +167,17 @@ impl Tool for ShellTool {
                     "approval required for shell command".into(),
                 ));
             }
-            execute_shell(args)
+            execute_shell(args, CancellationToken::new())
                 .await
                 .map(|result| serde_json::to_string(&result).expect("shell result is serializable"))
         })
     }
 }
 
-async fn execute_shell(args: ShellArguments) -> Result<ShellResult, ToolError> {
+async fn execute_shell(
+    args: ShellArguments,
+    token: CancellationToken,
+) -> Result<ShellResult, ToolError> {
     let [program, rest @ ..] = args.argv.as_slice() else {
         return Err(ToolError::InvalidArguments(
             "argv must contain a program".into(),
@@ -191,10 +195,9 @@ async fn execute_shell(args: ShellArguments) -> Result<ShellResult, ToolError> {
         command: command_line.clone(),
         message: error.to_string(),
     })?;
+    let wait = child.wait_with_output();
     let output = if let Some(timeout_ms) = args.timeout_ms {
-        match tokio::time::timeout(Duration::from_millis(timeout_ms), child.wait_with_output())
-            .await
-        {
+        match tokio::time::timeout(Duration::from_millis(timeout_ms), wait).await {
             Ok(result) => result.map_err(|error| ToolError::Execution(error.to_string()))?,
             Err(_) => {
                 return Err(ToolError::Timeout {
@@ -204,10 +207,10 @@ async fn execute_shell(args: ShellArguments) -> Result<ShellResult, ToolError> {
             }
         }
     } else {
-        child
-            .wait_with_output()
-            .await
-            .map_err(|error| ToolError::Execution(error.to_string()))?
+        tokio::select! {
+            result = wait => result.map_err(|error| ToolError::Execution(error.to_string()))?,
+            _ = token.cancelled() => return Err(ToolError::Execution("command cancelled".into())),
+        }
     };
     let max = args.max_output_bytes.unwrap_or(usize::MAX);
     let mut bytes = output.stdout;
