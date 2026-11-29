@@ -1,10 +1,33 @@
-//! harness-rs 核心引擎库(Day 1 骨架)。
-//!
-//! 对标 openai/codex 的 `codex-rs/core`(研究 pin rust-v0.172.0),
-//! 独立净室实现。后续按路线图在此生长:
-//! D4 config、D5 client、D6-D8 thread/turn/Op、D9 tools、D13 sandbox、D15 apply_patch、D17 rollout。
+//! Clean-room core primitives for a Codex-like turn engine.
 
-/// Day 1 热身函数:验证 workspace 内跨 crate 调用与测试链路。
+use std::fmt;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParseError {
+    Empty,
+    InvalidNumber,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Empty => write!(f, "input is empty"),
+            Self::InvalidNumber => write!(f, "input is not a valid integer"),
+        }
+    }
+}
+
+impl std::error::Error for ParseError {}
+
+/// Parses a trimmed integer while preserving a typed error boundary.
+pub fn parse_count(input: &str) -> Result<i64, ParseError> {
+    let value = input.trim();
+    if value.is_empty() {
+        return Err(ParseError::Empty);
+    }
+    value.parse().map_err(|_| ParseError::InvalidNumber)
+}
+
 pub fn add(left: i64, right: i64) -> i64 {
     left + right
 }
@@ -14,8 +37,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn add_works() {
-        assert_eq!(add(2, 3), 5);
-        assert_eq!(add(-1, 1), 0);
+    fn parse_count_accepts_whitespace() {
+        assert_eq!(parse_count(" 42 "), Ok(42));
+    }
+
+    #[test]
+    fn parse_count_reports_typed_errors() {
+        assert_eq!(parse_count(""), Err(ParseError::Empty));
+        assert_eq!(parse_count("x"), Err(ParseError::InvalidNumber));
     }
 }
