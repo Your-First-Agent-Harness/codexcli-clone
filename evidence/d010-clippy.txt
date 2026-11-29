@@ -1,0 +1,15 @@
+    Checking errno v0.3.14
+    Checking signal-hook-registry v1.4.8
+    Checking tokio v1.54.1
+    Checking hyper v1.13.0
+    Checking tower v0.5.3
+    Checking tokio-rustls v0.26.6
+    Checking tokio-util v0.7.20
+    Checking tower-http v0.6.11
+    Checking hyper-util v0.1.21
+    Checking hyper-rustls v0.27.10
+    Checking reqwest v0.12.28
+    Checking harness-rs-core v0.0.1 (/Users/stark/Desktop/新兴科创产业园 OPC/Agent-Harness/CodexCli-clone/crates/core)
+    Checking harness-rs-tui v0.0.1 (/Users/stark/Desktop/新兴科创产业园 OPC/Agent-Harness/CodexCli-clone/crates/tui)
+    Checking harness-rs-exec v0.0.1 (/Users/stark/Desktop/新兴科创产业园 OPC/Agent-Harness/CodexCli-clone/crates/exec)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.22s

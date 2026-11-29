@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
+use std::process::Stdio;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// The result returned by a tool invocation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -22,6 +24,19 @@ pub enum ToolError {
     UnknownTool(String),
     InvalidArguments(String),
     Execution(String),
+    Timeout {
+        command: String,
+        timeout_ms: u64,
+    },
+    Spawn {
+        command: String,
+        message: String,
+    },
+    NonZeroExit {
+        command: String,
+        status: Option<i32>,
+        stderr: String,
+    },
 }
 
 impl fmt::Display for ToolError {
@@ -31,6 +46,20 @@ impl fmt::Display for ToolError {
             Self::UnknownTool(name) => write!(f, "unknown tool: {name}"),
             Self::InvalidArguments(message) => write!(f, "invalid tool arguments: {message}"),
             Self::Execution(message) => write!(f, "tool execution failed: {message}"),
+            Self::Timeout {
+                command,
+                timeout_ms,
+            } => {
+                write!(f, "command timed out after {timeout_ms}ms: {command}")
+            }
+            Self::Spawn { command, message } => write!(f, "could not start {command}: {message}"),
+            Self::NonZeroExit {
+                command,
+                status,
+                stderr,
+            } => {
+                write!(f, "command failed ({status:?}): {command}: {stderr}")
+            }
         }
     }
 }
@@ -38,6 +67,112 @@ impl fmt::Display for ToolError {
 impl std::error::Error for ToolError {}
 
 pub type ToolFuture = Pin<Box<dyn Future<Output = Result<String, ToolError>> + Send>>;
+
+/// Arguments accepted by the asynchronous shell tool.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShellArguments {
+    pub argv: Vec<String>,
+    #[serde(default)]
+    pub timeout_ms: Option<u64>,
+    #[serde(default)]
+    pub max_output_bytes: Option<usize>,
+}
+
+/// Result of a shell invocation, including whether output was truncated.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShellResult {
+    pub argv: Vec<String>,
+    pub status: i32,
+    pub stdout: String,
+    pub truncated: bool,
+}
+
+/// Executes argv without invoking a shell, with timeout and output limits.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ShellTool;
+
+impl ShellTool {
+    pub fn new() -> Self {
+        Self
+    }
+}
+
+impl Tool for ShellTool {
+    fn name(&self) -> &'static str {
+        "shell"
+    }
+    fn description(&self) -> &'static str {
+        "execute a command argv with timeout and bounded output"
+    }
+    fn input_schema(&self) -> Value {
+        serde_json::json!({"type":"object","required":["argv"],"properties":{"argv":{"type":"array","items":{"type":"string"}},"timeout_ms":{"type":"integer","minimum":1},"max_output_bytes":{"type":"integer","minimum":1}}})
+    }
+    fn execute(&self, arguments: Value) -> ToolFuture {
+        Box::pin(async move {
+            let args: ShellArguments = serde_json::from_value(arguments)
+                .map_err(|error| ToolError::InvalidArguments(error.to_string()))?;
+            execute_shell(args)
+                .await
+                .map(|result| serde_json::to_string(&result).expect("shell result is serializable"))
+        })
+    }
+}
+
+async fn execute_shell(args: ShellArguments) -> Result<ShellResult, ToolError> {
+    let [program, rest @ ..] = args.argv.as_slice() else {
+        return Err(ToolError::InvalidArguments(
+            "argv must contain a program".into(),
+        ));
+    };
+    let command_line = args.argv.join(" ");
+    let mut command = tokio::process::Command::new(program);
+    command
+        .args(rest)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let child = command.spawn().map_err(|error| ToolError::Spawn {
+        command: command_line.clone(),
+        message: error.to_string(),
+    })?;
+    let output = if let Some(timeout_ms) = args.timeout_ms {
+        match tokio::time::timeout(Duration::from_millis(timeout_ms), child.wait_with_output())
+            .await
+        {
+            Ok(result) => result.map_err(|error| ToolError::Execution(error.to_string()))?,
+            Err(_) => {
+                return Err(ToolError::Timeout {
+                    command: command_line,
+                    timeout_ms,
+                })
+            }
+        }
+    } else {
+        child
+            .wait_with_output()
+            .await
+            .map_err(|error| ToolError::Execution(error.to_string()))?
+    };
+    let max = args.max_output_bytes.unwrap_or(usize::MAX);
+    let mut bytes = output.stdout;
+    let truncated = bytes.len() > max;
+    bytes.truncate(max);
+    if !output.status.success() {
+        return Err(ToolError::NonZeroExit {
+            command: command_line,
+            status: output.status.code(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        });
+    }
+    Ok(ShellResult {
+        argv: args.argv,
+        status: output.status.code().unwrap_or(-1),
+        stdout: String::from_utf8_lossy(&bytes).into_owned(),
+        truncated,
+    })
+}
 
 /// A tool's stable, model-facing contract.
 ///
@@ -165,6 +300,55 @@ mod tests {
         assert!(matches!(
             registry.dispatch("echo", json!({})).await,
             Err(ToolError::InvalidArguments(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn shell_executes_argv_and_truncates_stdout() {
+        let mut registry = ToolRegistry::new();
+        registry.register(ShellTool::new()).unwrap();
+        let output = registry
+            .dispatch(
+                "shell",
+                json!({
+                    "argv": ["echo", "hello"], "max_output_bytes": 3
+                }),
+            )
+            .await
+            .unwrap();
+        let result: ShellResult = serde_json::from_str(&output.output).unwrap();
+        assert_eq!(result.status, 0);
+        assert_eq!(result.stdout, "hel");
+        assert!(result.truncated);
+    }
+
+    #[tokio::test]
+    async fn shell_timeout_and_nonzero_exit_are_typed_errors() {
+        let mut registry = ToolRegistry::new();
+        registry.register(ShellTool::new()).unwrap();
+        let timeout = registry
+            .dispatch(
+                "shell",
+                json!({
+                    "argv": ["sleep", "1"], "timeout_ms": 10
+                }),
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(timeout, ToolError::Timeout { .. }));
+        let failure = registry
+            .dispatch(
+                "shell",
+                json!({"argv": ["sh", "-c", "echo nope >&2; exit 7"]}),
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            failure,
+            ToolError::NonZeroExit {
+                status: Some(7),
+                ..
+            }
         ));
     }
 
