@@ -7,3 +7,4 @@
 | B0 | 2026-11-28 | 仅仓库树与 README | docs/research/00-overview.md | 否 | 否 | D0 结构核验 |
 | B1 | 2026-11-28 | Rust 基础、Result 与 typed error 行为笔记 | crates/core/src/lib.rs、logs/d02.md | 否 | 否 | parse_count 独立练习与错误链边界 |
 | B2 | 2026-11-28 | Thread/ConversationItem/Op 行为笔记 | crates/core/src/lib.rs、logs/d03.md | 否 | 否 | ThreadState 与 UI operation 事件独立设计 |
+| B3 | 2026-11-28 | config.toml/provider env 行为约定 | crates/core/src/config.rs、logs/d04.md | 否 | 否 | serde TOML 配置、HARNESS_* 覆盖与密钥脱敏独立设计 |

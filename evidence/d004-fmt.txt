@@ -1,0 +1,4 @@
+# D004 formatting and lint evidence
+
+- `cargo fmt --all -- --check`: passed
+- `cargo clippy --all-targets -- -D warnings`: passed
