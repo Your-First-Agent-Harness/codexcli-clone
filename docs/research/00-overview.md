@@ -47,3 +47,4 @@ D4 config → D5 client → D6-D8 thread/turn/Op → D9-D11 tools → D12 permis
 - pin 版本中 turn 循环与 Op 事件的确切枚举变体(D7 读 `agent/` 与 tui 消费侧对账)
 - MockSandbox 与真实沙箱共享的 trait 边界(D13 先画 trait 再决定 stretch 接入点)
 - Rust 1.96 下 reqwest SSE 与 tokio 取消的配合(D5/D23 实测)
+- 覆盖率工具的版本与 CI 固化方式；D027 先以 51 个通过测试和关键路径矩阵作为可审计替代，见 [质量门禁研究](07-quality-gates.md) 与 [ADR 0002](../adr/0002-d027-quality-gate.md)

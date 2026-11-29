@@ -34,7 +34,7 @@
 | D24 | 重试退避、429、错误类型收敛 | client 错误处理 | thiserror 分类 + backoff | mock 故障注入绿 |
 | D25 | 上下文装配与裁剪、clap 命令收口 | thread 请求组装、`compact*.rs` | chat/resume/exec 子命令 | `--help` 快照 + 单测绿 |
 | D26 | 安全对抗:路径穿越、argv 注入、沙箱绕过 | sandboxing 设计原意 | 对抗测试组 | 对抗套件全绿 |
-| D27 | clippy 零告警、doc 注释、覆盖率 | — | 质量门禁 | `cargo clippy --all-targets -- -D warnings` 绿 |
+| D27 | clippy 零告警、doc 注释、覆盖率 | — | 质量门禁、发布清单、ADR、证据台账 | `cargo test --workspace`、`cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets --all-features -- -D warnings`、`cargo doc --workspace --all-features --no-deps` 绿；覆盖率工具未锁定时记录测试数，不宣称百分比 |
 | D28 | 20 轮 soak + 崩溃恢复 | — | 稳定性测试 | soak + kill/resume 绿 |
 | D29 | 临时 git 仓库 e2e(exec 与 TUI 两入口) | shared/e2e/README.md | e2e 脚本 | 通用夹具验收全过(mock + LIVE) |
 | D30 | 复盘、tag v0.1.0、交接 P4 | — | retrospective、tag | tag + 清单签字 |
