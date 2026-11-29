@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+pub mod apply_patch;
 pub mod approval;
 pub mod client;
 pub mod config;

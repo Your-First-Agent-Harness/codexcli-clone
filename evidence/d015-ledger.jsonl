@@ -1,0 +1,1 @@
+{"sequence":1,"request":{"tool":"apply_patch","files":3,"operations":["add","update","delete"]},"parser":"unified-diff-subset","result":"pass"}
