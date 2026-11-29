@@ -6,6 +6,7 @@ use std::fmt;
 pub mod client;
 pub mod config;
 pub mod events;
+pub mod tools;
 pub mod turn_runner;
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -1,0 +1,8 @@
+# D009 cargo test
+
+Command: `cargo test --workspace`
+
+running 17 tests
+17 passed; 0 failed
+
+Coverage: typed Tool contract, deterministic BTreeMap registry ordering, duplicate registration, unknown dispatch, argument validation, and async dispatch output.

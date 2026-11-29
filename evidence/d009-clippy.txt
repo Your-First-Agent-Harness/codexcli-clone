@@ -1,0 +1,5 @@
+# D009 cargo clippy
+
+Command: `cargo clippy --workspace --all-targets -- -D warnings`
+
+Result: passed with no warnings.
