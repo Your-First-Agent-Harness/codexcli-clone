@@ -1,5 +1,6 @@
 //! Clean-room core primitives for a Codex-like turn engine.
 
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 pub mod client;
@@ -29,7 +30,7 @@ pub fn parse_count(input: &str) -> Result<i64, ParseError> {
     value.parse().map_err(|_| ParseError::InvalidNumber)
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ConversationItem {
     UserMessage(String),
     AssistantMessage(String),
@@ -37,7 +38,7 @@ pub enum ConversationItem {
     ToolResult { name: String, output: String },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Op {
     UserInput(String),
     AssistantDelta(String),
@@ -46,7 +47,8 @@ pub enum Op {
     TurnFinished,
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ThreadState {
     pub items: Vec<ConversationItem>,
     pub ops: Vec<Op>,
@@ -96,5 +98,47 @@ mod tests {
                 Op::AssistantDelta("hi".into())
             ]
         );
+    }
+
+    #[test]
+    fn thread_state_json_round_trip_preserves_all_message_variants() {
+        let state = ThreadState {
+            items: vec![
+                ConversationItem::UserMessage("hello".into()),
+                ConversationItem::AssistantMessage("hi".into()),
+                ConversationItem::ToolCall {
+                    name: "read_file".into(),
+                    arguments: r#"{"path":"README.md"}"#.into(),
+                },
+                ConversationItem::ToolResult {
+                    name: "read_file".into(),
+                    output: "contents".into(),
+                },
+            ],
+            ops: vec![
+                Op::UserInput("hello".into()),
+                Op::AssistantDelta("hi".into()),
+                Op::ToolStarted {
+                    name: "read_file".into(),
+                },
+                Op::ToolFinished {
+                    name: "read_file".into(),
+                    output: "contents".into(),
+                },
+                Op::TurnFinished,
+            ],
+        };
+
+        let encoded = serde_json::to_string(&state).expect("state should serialize");
+        let decoded: ThreadState =
+            serde_json::from_str(&encoded).expect("state should deserialize");
+        assert_eq!(decoded, state);
+    }
+
+    #[test]
+    fn thread_state_rejects_unknown_top_level_fields() {
+        let error = serde_json::from_str::<ThreadState>(r#"{"items":[],"ops":[],"extra":true}"#)
+            .expect_err("unknown state fields must not be silently ignored");
+        assert!(error.to_string().contains("unknown field"));
     }
 }
