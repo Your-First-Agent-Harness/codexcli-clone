@@ -226,6 +226,8 @@ name = "harness-rs-exec"
 version = "0.0.1"
 dependencies = [
  "harness-rs-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
