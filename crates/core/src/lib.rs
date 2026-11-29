@@ -16,16 +16,52 @@ impl fmt::Display for ParseError {
         }
     }
 }
-
 impl std::error::Error for ParseError {}
 
-/// Parses a trimmed integer while preserving a typed error boundary.
 pub fn parse_count(input: &str) -> Result<i64, ParseError> {
     let value = input.trim();
     if value.is_empty() {
         return Err(ParseError::Empty);
     }
     value.parse().map_err(|_| ParseError::InvalidNumber)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConversationItem {
+    UserMessage(String),
+    AssistantMessage(String),
+    ToolCall { name: String, arguments: String },
+    ToolResult { name: String, output: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Op {
+    UserInput(String),
+    AssistantDelta(String),
+    ToolStarted { name: String },
+    ToolFinished { name: String, output: String },
+    TurnFinished,
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ThreadState {
+    pub items: Vec<ConversationItem>,
+    pub ops: Vec<Op>,
+}
+
+impl ThreadState {
+    pub fn push_user(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        self.items.push(ConversationItem::UserMessage(text.clone()));
+        self.ops.push(Op::UserInput(text));
+    }
+
+    pub fn push_assistant(&mut self, text: impl Into<String>) {
+        let text = text.into();
+        self.items
+            .push(ConversationItem::AssistantMessage(text.clone()));
+        self.ops.push(Op::AssistantDelta(text));
+    }
 }
 
 pub fn add(left: i64, right: i64) -> i64 {
@@ -35,15 +71,27 @@ pub fn add(left: i64, right: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
     fn parse_count_accepts_whitespace() {
         assert_eq!(parse_count(" 42 "), Ok(42));
     }
-
     #[test]
     fn parse_count_reports_typed_errors() {
         assert_eq!(parse_count(""), Err(ParseError::Empty));
         assert_eq!(parse_count("x"), Err(ParseError::InvalidNumber));
+    }
+    #[test]
+    fn thread_records_items_and_ops() {
+        let mut thread = ThreadState::default();
+        thread.push_user("hello");
+        thread.push_assistant("hi");
+        assert_eq!(thread.items.len(), 2);
+        assert_eq!(
+            thread.ops,
+            vec![
+                Op::UserInput("hello".into()),
+                Op::AssistantDelta("hi".into())
+            ]
+        );
     }
 }
