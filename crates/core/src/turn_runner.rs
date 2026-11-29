@@ -67,7 +67,7 @@ mod tests {
 
     #[tokio::test]
     async fn scripted_stream_updates_state_and_emits_ordered_ops() {
-        let (sender, stream) = op_event_channel();
+        let (sender, mut stream) = op_event_channel();
         let mut runner = TurnRunner::new(ThreadState::default(), sender);
         runner.run(
             "hello",
@@ -82,7 +82,10 @@ mod tests {
                 },
             ],
         );
-        let events = stream.collect().await;
+        let mut events = Vec::new();
+        for _ in 0..4 {
+            events.push(stream.next().await.expect("turn event"));
+        }
         assert_eq!(
             runner.state.items,
             vec![
@@ -96,10 +99,13 @@ mod tests {
 
     #[tokio::test]
     async fn empty_deltas_still_complete_a_turn() {
-        let (sender, stream) = op_event_channel();
+        let (sender, mut stream) = op_event_channel();
         let mut runner = TurnRunner::new(ThreadState::default(), sender);
         runner.run("ping", std::iter::empty());
-        let events = stream.collect().await;
+        let events = vec![
+            stream.next().await.expect("user event"),
+            stream.next().await.expect("finish event"),
+        ];
         assert_eq!(events, vec![Op::UserInput("ping".into()), Op::TurnFinished]);
     }
 }
