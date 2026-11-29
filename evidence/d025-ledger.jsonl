@@ -1,0 +1,4 @@
+{"sequence":0,"operation":"context-trim","result":"pass","assertion":"anchor plus newest items are selected deterministically"}
+{"sequence":1,"operation":"context-compact","result":"pass","assertion":"zero budget produces stable summary"}
+{"sequence":2,"operation":"cli-help","result":"pass","assertion":"chat/resume/exec help is exposed by clap"}
+{"sequence":3,"operation":"quality","commands":["cargo test --workspace","cargo fmt --all -- --check","cargo clippy --workspace --all-targets --all-features -- -D warnings"],"result":"pass"}
