@@ -1,0 +1,39 @@
+{
+  "files": [
+    {
+      "operation": "add",
+      "path": "notes/new.txt",
+      "lines": [
+        "first",
+        "second"
+      ]
+    },
+    {
+      "operation": "update",
+      "path": "src/lib.rs",
+      "hunks": [
+        {
+          "header": "fn example",
+          "lines": [
+            {
+              "kind": "context",
+              "text": "context"
+            },
+            {
+              "kind": "remove",
+              "text": "old"
+            },
+            {
+              "kind": "add",
+              "text": "new"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "operation": "delete",
+      "path": "obsolete.txt"
+    }
+  ]
+}

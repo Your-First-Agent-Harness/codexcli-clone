@@ -1,0 +1,11 @@
+*** Begin Patch
+*** Add File: notes/new.txt
++first
++second
+*** Update File: src/lib.rs
+@@ fn example @@
+ context
+-old
++new
+*** Delete File: obsolete.txt
+*** End Patch
