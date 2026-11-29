@@ -13,3 +13,4 @@
 | B5 | 2026-11-28 | D6 serde round-trip and message model requirements; no upstream source | crates/core/src/lib.rs, logs/d06.md | 否 | 否 | Explicit serde contract, all message/event variants round-trip, unknown thread fields rejected |
 | B6 | 2026-11-28 | D7 cross-thread async event delivery requirements; no upstream source | crates/core/src/events.rs, logs/d07.md | 否 | 否 | Unbounded Tokio channel preserves accepted order and closes after the final sender is dropped |
 | B8 | 2026-11-29 | D9 typed tool contract and registry behavior requirements; no upstream source | crates/core/src/tools.rs, logs/d09.md | 否 | 否 | Async JSON tool dispatch, unique names, deterministic registry ordering, typed errors |
+| B9 | 2026-11-29 | D10 argv process behavior, timeout/truncation requirements; no upstream source | crates/core/src/tools.rs, logs/d10.md | 否 | 否 | Tokio process wrapper with typed spawn/timeout/non-zero errors; offline echo/sleep tests |
