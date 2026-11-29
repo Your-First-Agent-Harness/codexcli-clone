@@ -1,0 +1,5 @@
+{"sequence":0,"operation":"create","path":"rollout.jsonl","record":"SessionMeta","result":"pass"}
+{"sequence":1,"operation":"append","record":"ResponseItem","result":"pass"}
+{"sequence":2,"operation":"append","record":"EventMsg","result":"pass"}
+{"sequence":3,"operation":"replay","records":5,"state_items":2,"state_ops":2,"result":"pass"}
+{"sequence":4,"operation":"validation","case":"missing-or-duplicate-metadata","result":"pass"}
