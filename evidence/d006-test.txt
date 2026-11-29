@@ -1,0 +1,36 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running unittests src/lib.rs (target/debug/deps/harness_rs_core-7feac3014aed4751)
+
+running 11 tests
+test tests::parse_count_reports_typed_errors ... ok
+test config::tests::validation_reports_missing_model ... ok
+test tests::parse_count_accepts_whitespace ... ok
+test tests::thread_records_items_and_ops ... ok
+test client::tests::malformed_event_is_typed_error ... ok
+test tests::thread_state_rejects_unknown_top_level_fields ... ok
+test tests::thread_state_json_round_trip_preserves_all_message_variants ... ok
+test config::tests::parses_toml_without_environment ... ok
+test config::tests::environment_overrides_are_deterministic ... ok
+test config::tests::debug_redacts_api_key ... ok
+test client::tests::streams_mock_sse_deltas_without_external_service ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/main.rs (target/debug/deps/harness_rs_exec-9c607ed8a827e374)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/harness_rs_tui-634500bcd48aed1a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests harness_rs_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

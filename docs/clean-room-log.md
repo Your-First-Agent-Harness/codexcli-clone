@@ -9,3 +9,4 @@
 | B2 | 2026-11-28 | Thread/ConversationItem/Op 行为笔记 | crates/core/src/lib.rs、logs/d03.md | 否 | 否 | ThreadState 与 UI operation 事件独立设计 |
 | B3 | 2026-11-28 | config.toml/provider env 行为约定 | crates/core/src/config.rs、logs/d04.md | 否 | 否 | serde TOML 配置、HARNESS_* 覆盖与密钥脱敏独立设计 |
 | B4 | 2026-11-28 | D5 reqwest/SSE interface requirements; no upstream source | crates/core/src/client.rs, evidence/d005-test.txt | 否 | 否 | Deterministic loopback SSE mock; typed deltas and transport/parse errors |
+| B5 | 2026-11-28 | D6 serde round-trip and message model requirements; no upstream source | crates/core/src/lib.rs, logs/d06.md | 否 | 否 | Explicit serde contract, all message/event variants round-trip, unknown thread fields rejected |
