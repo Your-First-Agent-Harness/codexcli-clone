@@ -209,7 +209,12 @@ impl RolloutStore {
     }
 
     /// Replays the rollout and returns an append-capable session.
+    ///
+    /// A process can crash after writing part of the final JSONL record. The
+    /// incomplete tail is discarded before appending new records; complete
+    /// records remain byte-for-byte intact.
     pub fn resume(&self) -> Result<ResumedRollout, RolloutError> {
+        self.repair_truncated_tail()?;
         let replay = self.replay()?;
         Ok(ResumedRollout {
             store: self.clone(),
@@ -247,6 +252,21 @@ impl RolloutStore {
             state,
             records,
         })
+    }
+
+    fn repair_truncated_tail(&self) -> Result<(), RolloutError> {
+        let bytes = fs::read(&self.path)?;
+        if bytes.last() == Some(&b'\n') {
+            return Ok(());
+        }
+        let end = bytes
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |i| i + 1);
+        let file = OpenOptions::new().write(true).open(&self.path)?;
+        file.set_len(end as u64)?;
+        file.sync_all()?;
+        Ok(())
     }
 }
 
@@ -316,6 +336,62 @@ mod tests {
         let replay = RolloutStore::open(&path).replay().unwrap();
         assert_eq!(replay.state, *resumed.state());
         assert_eq!(replay.records.len(), 4);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn twenty_round_soak_is_deterministic_and_resumes_after_truncation() {
+        let path = temp_path();
+        let store = RolloutStore::create(&path, SessionMeta::new("soak", "fixed")).unwrap();
+        for round in 0..20 {
+            store
+                .append_response_item(ResponseItem::UserMessage(format!("user-{round:02}")))
+                .unwrap();
+            store
+                .append_event(EventMsg::UserInput(format!("user-{round:02}")))
+                .unwrap();
+            store
+                .append_response_item(ResponseItem::AssistantMessage(format!(
+                    "assistant-{round:02}"
+                )))
+                .unwrap();
+            store.append_event(EventMsg::TurnFinished).unwrap();
+        }
+        let expected = store.replay().unwrap();
+        assert_eq!(expected.records.len(), 81);
+        assert_eq!(expected.state.items.len(), 40);
+        assert_eq!(expected.state.ops.len(), 40);
+
+        let complete = std::fs::read(&path).unwrap();
+        let boundary = complete
+            .iter()
+            .enumerate()
+            .filter(|(_, byte)| **byte == b'\n')
+            .nth(76)
+            .map(|(index, _)| index + 1)
+            .unwrap();
+        let cut = boundary + 7;
+        let file = OpenOptions::new().write(true).open(&path).unwrap();
+        file.set_len(cut as u64).unwrap();
+        assert!(matches!(store.replay(), Err(RolloutError::Json(_))));
+
+        let mut resumed = store.resume().unwrap();
+        assert_eq!(resumed.records().len(), 77);
+        resumed
+            .append_response_item(ResponseItem::UserMessage("user-19".into()))
+            .unwrap();
+        resumed
+            .append_event(EventMsg::UserInput("user-19".into()))
+            .unwrap();
+        resumed
+            .append_response_item(ResponseItem::AssistantMessage("assistant-19".into()))
+            .unwrap();
+        resumed.append_event(EventMsg::TurnFinished).unwrap();
+        let final_replay = store.replay().unwrap();
+        assert_eq!(final_replay.records.len(), 81);
+        assert_eq!(final_replay.state.items.len(), 40);
+        assert_eq!(final_replay.state.ops.len(), 40);
+        assert_eq!(final_replay.records, expected.records);
         let _ = std::fs::remove_file(path);
     }
 
