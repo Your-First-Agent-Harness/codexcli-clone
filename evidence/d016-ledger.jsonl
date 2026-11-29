@@ -1,0 +1,1 @@
+{"sequence":1,"request":{"tool":"apply_patch","files":3,"operations":["add","update","delete"]},"staging":"temporary transaction directory","commit":"rename staged files with backups","rollback":"restore backups and remove installed files","result":"pass"}
