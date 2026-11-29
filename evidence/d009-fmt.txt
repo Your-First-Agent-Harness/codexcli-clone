@@ -1,0 +1,5 @@
+# D009 cargo fmt
+
+Command: `cargo fmt --all`
+
+Result: passed.
