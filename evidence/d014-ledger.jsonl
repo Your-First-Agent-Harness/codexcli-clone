@@ -1,0 +1,1 @@
+{"sequence":0,"request":{"tool":"shell","argv":["printf","ok"],"requested":false,"failed":false},"policy":"never","decision":"allow"}

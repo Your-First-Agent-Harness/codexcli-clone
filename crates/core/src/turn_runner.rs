@@ -1,11 +1,14 @@
 //! Single-turn orchestration over the chat client, thread state, and Op events.
 
+use crate::approval::{evaluate_shell, ApprovalDecision, ApprovalLedger, ApprovalPolicy};
 use crate::client::{stream_chat, ChatDelta, ChatRequest, ClientError};
 use crate::events::EventSender;
-use crate::tools::{ToolError, ToolRegistry};
+use crate::sandbox::{Sandbox, SandboxCommand, SandboxError, SandboxOutput};
+use crate::tools::{ShellArguments, ToolError, ToolRegistry};
 use crate::{ConversationItem, Op, ThreadState};
 use reqwest::Client;
 use serde_json::Value;
+use std::fmt;
 
 /// Drives one user submission through a finite stream of assistant deltas.
 ///
@@ -125,6 +128,90 @@ impl TurnRunner {
     }
 }
 
+/// Deterministic core runner for a shell turn. It composes the approval gate
+/// and sandbox boundary before committing tool events to the thread.
+#[derive(Debug)]
+pub struct CoreRunner<S> {
+    pub state: ThreadState,
+    pub sandbox: S,
+    pub approvals: ApprovalLedger,
+    policy: ApprovalPolicy,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CoreRunnerError {
+    ApprovalRequired,
+    Sandbox(SandboxError),
+}
+
+impl fmt::Display for CoreRunnerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ApprovalRequired => write!(f, "approval required for shell command"),
+            Self::Sandbox(error) => write!(f, "sandbox execution failed: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for CoreRunnerError {}
+
+impl From<SandboxError> for CoreRunnerError {
+    fn from(error: SandboxError) -> Self {
+        Self::Sandbox(error)
+    }
+}
+
+impl<S: Sandbox> CoreRunner<S> {
+    pub fn new(state: ThreadState, sandbox: S, policy: ApprovalPolicy) -> Self {
+        Self {
+            state,
+            sandbox,
+            approvals: ApprovalLedger::default(),
+            policy,
+        }
+    }
+
+    /// Run one shell request without spawning a host process. Approval is
+    /// recorded first; the sandbox is only touched after an Allow decision.
+    pub fn run_shell(
+        &mut self,
+        user_input: impl Into<String>,
+        cwd: impl Into<std::path::PathBuf>,
+        args: ShellArguments,
+        requested: bool,
+        failed: bool,
+    ) -> Result<SandboxOutput, CoreRunnerError> {
+        self.state.push_user(user_input);
+        let decision = evaluate_shell(self.policy, &args, requested, failed, &mut self.approvals);
+        if decision == ApprovalDecision::Ask {
+            return Err(CoreRunnerError::ApprovalRequired);
+        }
+        let command = SandboxCommand {
+            argv: args.argv.clone(),
+            cwd: cwd.into(),
+        };
+        self.state.items.push(ConversationItem::ToolCall {
+            name: "shell".into(),
+            arguments: serde_json::to_string(&args).expect("shell arguments serialize"),
+        });
+        self.state.ops.push(Op::ToolStarted {
+            name: "shell".into(),
+        });
+        let output = self.sandbox.execute(command)?;
+        let rendered = serde_json::to_string(&output).expect("sandbox output serializes");
+        self.state.items.push(ConversationItem::ToolResult {
+            name: "shell".into(),
+            output: rendered.clone(),
+        });
+        self.state.ops.push(Op::ToolFinished {
+            name: "shell".into(),
+            output: rendered,
+        });
+        self.state.ops.push(Op::TurnFinished);
+        Ok(output)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,6 +284,54 @@ mod tests {
             runner.state.items.last(),
             Some(ConversationItem::ToolResult { .. })
         ));
+    }
+
+    #[test]
+    fn core_runner_composes_approval_and_mock_sandbox_deterministically() {
+        let sandbox = crate::MockSandbox::new()
+            .allow_cwd("/work")
+            .intercept_success(vec!["printf".into(), "ok".into()], "ok");
+        let mut runner = CoreRunner::new(ThreadState::default(), sandbox, ApprovalPolicy::Never);
+        let output = runner
+            .run_shell(
+                "run command",
+                "/work/project",
+                ShellArguments {
+                    argv: vec!["printf".into(), "ok".into()],
+                    timeout_ms: None,
+                    max_output_bytes: None,
+                },
+                false,
+                false,
+            )
+            .expect("approved command should execute in mock sandbox");
+        assert_eq!(output.stdout, "ok");
+        assert_eq!(runner.approvals.ledger().len(), 1);
+        assert_eq!(runner.sandbox.ledger().len(), 1);
+        assert_eq!(runner.state.ops.last(), Some(&Op::TurnFinished));
+    }
+
+    #[test]
+    fn core_runner_never_touches_sandbox_when_approval_is_required() {
+        let sandbox = crate::MockSandbox::new().allow_cwd("/work");
+        let mut runner =
+            CoreRunner::new(ThreadState::default(), sandbox, ApprovalPolicy::Untrusted);
+        assert_eq!(
+            runner.run_shell(
+                "run command",
+                "/work",
+                ShellArguments {
+                    argv: vec!["printf".into(), "ok".into()],
+                    timeout_ms: None,
+                    max_output_bytes: None
+                },
+                false,
+                false
+            ),
+            Err(CoreRunnerError::ApprovalRequired)
+        );
+        assert_eq!(runner.sandbox.ledger().len(), 0);
+        assert_eq!(runner.approvals.ledger().len(), 1);
     }
 
     #[tokio::test]
