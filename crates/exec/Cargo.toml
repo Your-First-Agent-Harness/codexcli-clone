@@ -11,3 +11,5 @@ path = "src/main.rs"
 
 [dependencies]
 harness-rs-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

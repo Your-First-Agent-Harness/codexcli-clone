@@ -1,0 +1,4 @@
+cargo test --workspace
+result: pass (38 tests)
+
+subprocess integration: JSONL chat/exec/turn requests emit one structured result/error per input line.
