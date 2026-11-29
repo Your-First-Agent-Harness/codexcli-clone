@@ -1,0 +1,1 @@
+{"day":"D022","scope":"ratatui approval panel and patch diff rendering","tests":"cargo test --workspace","fmt":"cargo fmt --all -- --check","clippy":"cargo clippy --workspace --all-targets --all-features -- -D warnings","status":"pass"}
