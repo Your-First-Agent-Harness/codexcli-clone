@@ -8,3 +8,7 @@ license.workspace = true
 [lib]
 name = "harness_rs_core"
 path = "src/lib.rs"
+
+[dependencies]
+serde.workspace = true
+toml.workspace = true

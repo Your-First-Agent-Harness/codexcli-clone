@@ -1,0 +1,13 @@
+# D004 cargo test
+
+Command: `cargo test --all-targets`
+
+running 7 tests
+- config::tests::parses_toml_without_environment ... ok
+- config::tests::environment_overrides_are_deterministic ... ok
+- config::tests::debug_redacts_api_key ... ok
+- config::tests::validation_reports_missing_model ... ok
+- existing core parser/thread tests ... ok
+
+Result: 7 passed, 0 failed; exec/tui targets also passed with 0 tests.
+Offline deterministic tests; no provider network access.
