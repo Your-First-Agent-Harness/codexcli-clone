@@ -6,6 +6,10 @@
 
 use serde::Serialize;
 use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Patch {
@@ -81,6 +85,215 @@ impl fmt::Display for PatchError {
     }
 }
 impl std::error::Error for PatchError {}
+
+#[derive(Debug)]
+pub enum ApplyError {
+    InvalidPath(String),
+    Io {
+        path: PathBuf,
+        source: io::Error,
+    },
+    MissingFile(PathBuf),
+    ExistingFile(PathBuf),
+    HunkMismatch {
+        path: PathBuf,
+        hunk: usize,
+        line: usize,
+    },
+    Transaction(io::Error),
+}
+
+impl fmt::Display for ApplyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidPath(path) => write!(f, "invalid patch path: {path}"),
+            Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
+            Self::MissingFile(path) => write!(f, "file does not exist: {}", path.display()),
+            Self::ExistingFile(path) => write!(f, "file already exists: {}", path.display()),
+            Self::HunkMismatch { path, hunk, line } => write!(
+                f,
+                "hunk {hunk} does not match {} at line {line}",
+                path.display()
+            ),
+            Self::Transaction(source) => write!(f, "patch transaction failed: {source}"),
+        }
+    }
+}
+impl std::error::Error for ApplyError {}
+
+/// Apply every operation as one transaction. Files are staged first, then renamed
+/// into place; original files are kept in a transaction directory until commit.
+pub fn apply_patch(root: impl AsRef<Path>, patch: &Patch) -> Result<(), ApplyError> {
+    let root = root.as_ref();
+    let mut staged = Vec::new();
+    for file in &patch.files {
+        let path = checked_path(root, file.path())?;
+        match file {
+            FilePatch::Add { lines, .. } => {
+                if path.exists() {
+                    return Err(ApplyError::ExistingFile(path));
+                }
+                staged.push((
+                    path,
+                    Some(lines.join("\n") + if lines.is_empty() { "" } else { "\n" }),
+                    false,
+                ));
+            }
+            FilePatch::Update { hunks, .. } => {
+                let old = read_file(&path)?;
+                let content = apply_hunks(&path, &old, hunks)?;
+                staged.push((path, Some(content), true));
+            }
+            FilePatch::Delete { .. } => {
+                if !path.is_file() {
+                    return Err(ApplyError::MissingFile(path));
+                }
+                staged.push((path, None, true));
+            }
+        }
+    }
+    let txn = root.join(format!(".harness-patch-{}", unique_id()));
+    fs::create_dir(&txn).map_err(ApplyError::Transaction)?;
+    let result = commit_transaction(&txn, staged);
+    if result.is_err() {
+        let _ = fs::remove_dir_all(&txn);
+    }
+    result
+}
+
+fn checked_path(root: &Path, raw: &str) -> Result<PathBuf, ApplyError> {
+    let relative = Path::new(raw);
+    if relative.is_absolute()
+        || relative
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(ApplyError::InvalidPath(raw.to_owned()));
+    }
+    Ok(root.join(relative))
+}
+
+fn read_file(path: &Path) -> Result<String, ApplyError> {
+    fs::read_to_string(path).map_err(|source| {
+        if source.kind() == io::ErrorKind::NotFound {
+            ApplyError::MissingFile(path.to_owned())
+        } else {
+            ApplyError::Io {
+                path: path.to_owned(),
+                source,
+            }
+        }
+    })
+}
+
+fn apply_hunks(path: &Path, old: &str, hunks: &[Hunk]) -> Result<String, ApplyError> {
+    let trailing_newline = old.ends_with('\n');
+    let mut lines: Vec<String> = old.lines().map(str::to_owned).collect();
+    let mut cursor = 0;
+    for (hunk_index, hunk) in hunks.iter().enumerate() {
+        let context: Vec<&str> = hunk
+            .lines
+            .iter()
+            .filter_map(|line| match line {
+                HunkLine::Context(s) | HunkLine::Remove(s) => Some(s.as_str()),
+                HunkLine::Add(_) => None,
+            })
+            .collect();
+        let position = if context.is_empty() {
+            cursor
+        } else {
+            lines[cursor..]
+                .windows(context.len())
+                .position(|window| window == context)
+                .map(|n| cursor + n)
+                .ok_or(ApplyError::HunkMismatch {
+                    path: path.to_owned(),
+                    hunk: hunk_index + 1,
+                    line: cursor + 1,
+                })?
+        };
+        let mut index = position;
+        let mut replacement = Vec::new();
+        for line in &hunk.lines {
+            match line {
+                HunkLine::Context(_) => {
+                    replacement.push(lines[index].clone());
+                    index += 1;
+                }
+                HunkLine::Remove(_) => {
+                    index += 1;
+                }
+                HunkLine::Add(text) => replacement.push(text.clone()),
+            }
+        }
+        lines.splice(position..index, replacement);
+        cursor = position;
+    }
+    let mut result = lines.join("\n");
+    if trailing_newline {
+        result.push('\n');
+    }
+    Ok(result)
+}
+
+fn unique_id() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos()
+}
+
+fn commit_transaction(
+    txn: &Path,
+    staged: Vec<(PathBuf, Option<String>, bool)>,
+) -> Result<(), ApplyError> {
+    let mut backups: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut installed = Vec::new();
+    let result = (|| {
+        for (index, (path, content, _)) in staged.iter().enumerate() {
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).map_err(|source| ApplyError::Io {
+                    path: parent.to_owned(),
+                    source,
+                })?;
+            }
+            if let Some(text) = content {
+                let staged_path = txn.join(format!("stage-{index}"));
+                fs::write(&staged_path, text).map_err(ApplyError::Transaction)?;
+            }
+        }
+        for (index, (path, content, _)) in staged.iter().enumerate() {
+            let backup = txn.join(format!("backup-{index}"));
+            if path.exists() {
+                fs::rename(path, &backup).map_err(|source| ApplyError::Io {
+                    path: path.clone(),
+                    source,
+                })?;
+                backups.push((path.clone(), backup));
+            }
+            if content.is_some() {
+                fs::rename(txn.join(format!("stage-{index}")), path).map_err(|source| {
+                    ApplyError::Io {
+                        path: path.clone(),
+                        source,
+                    }
+                })?;
+                installed.push(path.clone());
+            }
+        }
+        Ok(())
+    })();
+    if let Err(error) = result {
+        for path in installed {
+            let _ = fs::remove_file(path);
+        }
+        for (path, backup) in backups.into_iter().rev() {
+            let _ = fs::rename(backup, path);
+        }
+        return Err(error);
+    }
+    fs::remove_dir_all(txn).map_err(ApplyError::Transaction)
+}
 
 /// Parse the supported multi-file patch envelope without touching the filesystem.
 pub fn parse_patch(input: &str) -> Result<Patch, PatchError> {
@@ -278,5 +491,38 @@ mod tests {
             parse_patch("*** Begin Patch\n*** Add File: a\nx\n*** End Patch"),
             Err(PatchError::InvalidFileBody { .. })
         ));
+    }
+
+    fn temp_root(label: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("harness-rs-d016-{label}-{}", unique_id()));
+        fs::create_dir(&root).unwrap();
+        root
+    }
+
+    #[test]
+    fn applies_add_update_delete_as_one_multi_file_transaction() {
+        let root = temp_root("success");
+        fs::write(root.join("old.txt"), "before\n").unwrap();
+        let patch = parse_patch("*** Begin Patch\n*** Add File: new.txt\n+one\n+two\n*** Update File: old.txt\n@@\n-before\n+after\n*** Delete File: gone.txt\n*** End Patch").unwrap();
+        fs::write(root.join("gone.txt"), "remove me").unwrap();
+        apply_patch(&root, &patch).unwrap();
+        assert_eq!(
+            fs::read_to_string(root.join("new.txt")).unwrap(),
+            "one\ntwo\n"
+        );
+        assert_eq!(fs::read_to_string(root.join("old.txt")).unwrap(), "after\n");
+        assert!(!root.join("gone.txt").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn failed_patch_leaves_every_file_unchanged() {
+        let root = temp_root("rollback");
+        fs::write(root.join("first.txt"), "one\n").unwrap();
+        let patch = parse_patch("*** Begin Patch\n*** Update File: first.txt\n@@\n-one\n+changed\n*** Delete File: missing.txt\n*** End Patch").unwrap();
+        assert!(apply_patch(&root, &patch).is_err());
+        assert_eq!(fs::read_to_string(root.join("first.txt")).unwrap(), "one\n");
+        assert!(!root.join(".harness-patch").exists());
+        fs::remove_dir_all(root).unwrap();
     }
 }
