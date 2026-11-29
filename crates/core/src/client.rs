@@ -19,8 +19,17 @@ pub struct ChatMessage {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatToolCall {
+    pub index: usize,
+    pub id: Option<String>,
+    pub name: Option<String>,
+    pub arguments: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatDelta {
     pub text: String,
+    pub tool_calls: Vec<ChatToolCall>,
     pub finish_reason: Option<String>,
 }
 
@@ -61,6 +70,18 @@ struct WireChoice {
 #[derive(Debug, Deserialize)]
 struct WireDelta {
     content: Option<String>,
+    tool_calls: Option<Vec<WireToolCall>>,
+}
+#[derive(Debug, Deserialize)]
+struct WireToolCall {
+    index: usize,
+    id: Option<String>,
+    function: Option<WireFunction>,
+}
+#[derive(Debug, Deserialize)]
+struct WireFunction {
+    name: Option<String>,
+    arguments: Option<String>,
 }
 
 /// POST a streaming chat request and decode each SSE data event as it arrives.
@@ -116,13 +137,32 @@ fn parse_event(event: &[u8]) -> Result<Option<ChatDelta>, ClientError> {
     }
     let parsed: WireEvent = serde_json::from_str(&data).map_err(ClientError::InvalidEvent)?;
     let choice = parsed.choices.first();
-    Ok(choice.map(|choice| ChatDelta {
-        text: choice
-            .delta
-            .as_ref()
-            .and_then(|delta| delta.content.clone())
-            .unwrap_or_default(),
-        finish_reason: choice.finish_reason.clone(),
+    Ok(choice.map(|choice| {
+        let delta = choice.delta.as_ref();
+        ChatDelta {
+            text: delta
+                .and_then(|delta| delta.content.clone())
+                .unwrap_or_default(),
+            tool_calls: delta
+                .and_then(|delta| delta.tool_calls.as_ref())
+                .into_iter()
+                .flatten()
+                .map(|call| ChatToolCall {
+                    index: call.index,
+                    id: call.id.clone(),
+                    name: call
+                        .function
+                        .as_ref()
+                        .and_then(|function| function.name.clone()),
+                    arguments: call
+                        .function
+                        .as_ref()
+                        .and_then(|function| function.arguments.clone())
+                        .unwrap_or_default(),
+                })
+                .collect(),
+            finish_reason: choice.finish_reason.clone(),
+        }
     }))
 }
 
@@ -163,10 +203,12 @@ mod tests {
             vec![
                 ChatDelta {
                     text: "hel".into(),
+                    tool_calls: vec![],
                     finish_reason: None
                 },
                 ChatDelta {
                     text: "lo".into(),
+                    tool_calls: vec![],
                     finish_reason: Some("stop".into())
                 }
             ]

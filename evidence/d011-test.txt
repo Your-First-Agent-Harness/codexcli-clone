@@ -1,0 +1,6 @@
+$ cargo test --workspace
+running 20 tests
+...
+test result: ok. 20 passed; 0 failed
+
+Offline coverage: loopback SSE parsing, scripted tool-call argument assembly, ToolRegistry dispatch, shell result recording, ordered Op events.
