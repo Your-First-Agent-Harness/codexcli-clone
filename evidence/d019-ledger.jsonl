@@ -1,0 +1,3 @@
+{"sequence":0,"operation":"update_plan","result":"pass","assertion":"steps/statuses validated"}
+{"sequence":1,"operation":"execution-gate","result":"pass","assertion":"unapproved plan blocks sandbox"}
+{"sequence":2,"operation":"approval","result":"pass","assertion":"approved plan executes"}

@@ -3,6 +3,7 @@
 use crate::approval::{evaluate_shell, ApprovalDecision, ApprovalLedger, ApprovalPolicy};
 use crate::client::{stream_chat, ChatDelta, ChatRequest, ClientError};
 use crate::events::EventSender;
+use crate::plan::PlanStore;
 use crate::sandbox::{Sandbox, SandboxCommand, SandboxError, SandboxOutput};
 use crate::tools::{ShellArguments, ToolError, ToolRegistry};
 use crate::{ConversationItem, Op, ThreadState};
@@ -136,6 +137,7 @@ pub struct CoreRunner<S> {
     pub sandbox: S,
     pub approvals: ApprovalLedger,
     policy: ApprovalPolicy,
+    pub plan: PlanStore,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -168,7 +170,13 @@ impl<S: Sandbox> CoreRunner<S> {
             sandbox,
             approvals: ApprovalLedger::default(),
             policy,
+            plan: PlanStore::new(),
         }
+    }
+
+    /// Approve the current plan. Until this is called, shell execution is blocked.
+    pub fn approve_plan(&self) {
+        self.plan.approve();
     }
 
     /// Run one shell request without spawning a host process. Approval is
@@ -182,6 +190,11 @@ impl<S: Sandbox> CoreRunner<S> {
         failed: bool,
     ) -> Result<SandboxOutput, CoreRunnerError> {
         self.state.push_user(user_input);
+        if let Some(plan) = self.plan.get() {
+            if !plan.approved {
+                return Err(CoreRunnerError::ApprovalRequired);
+            }
+        }
         let decision = evaluate_shell(self.policy, &args, requested, failed, &mut self.approvals);
         if decision == ApprovalDecision::Ask {
             return Err(CoreRunnerError::ApprovalRequired);
@@ -309,6 +322,42 @@ mod tests {
         assert_eq!(runner.approvals.ledger().len(), 1);
         assert_eq!(runner.sandbox.ledger().len(), 1);
         assert_eq!(runner.state.ops.last(), Some(&Op::TurnFinished));
+    }
+
+    #[test]
+    fn core_runner_requires_plan_approval_before_execution() {
+        let sandbox = crate::MockSandbox::new()
+            .allow_cwd("/work")
+            .intercept_success(vec!["printf".into(), "ok".into()], "ok");
+        let mut runner = CoreRunner::new(ThreadState::default(), sandbox, ApprovalPolicy::Never);
+        runner
+            .plan
+            .update(
+                vec![crate::PlanStep {
+                    step: "run the command".into(),
+                    status: crate::PlanStepStatus::InProgress,
+                }],
+                Some("execution requires explicit approval".into()),
+            )
+            .unwrap();
+        let args = ShellArguments {
+            argv: vec!["printf".into(), "ok".into()],
+            timeout_ms: None,
+            max_output_bytes: None,
+        };
+        assert_eq!(
+            runner.run_shell("run", "/work", args.clone(), false, false),
+            Err(CoreRunnerError::ApprovalRequired)
+        );
+        assert!(runner.sandbox.ledger().is_empty());
+        runner.approve_plan();
+        assert_eq!(
+            runner
+                .run_shell("run", "/work", args, false, false)
+                .unwrap()
+                .stdout,
+            "ok"
+        );
     }
 
     #[test]
